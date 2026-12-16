@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768">
+  <defs>
+    <linearGradient id="road" x2="0" y2="1"><stop stop-color="#454847"/><stop offset="1" stop-color="#252827"/></linearGradient>
+    <radialGradient id="hole"><stop stop-color="#080909"/><stop offset=".68" stop-color="#121514"/><stop offset="1" stop-color="#303330"/></radialGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="15"/></filter>
+  </defs>
+  <rect width="1024" height="768" fill="url(#road)"/>
+  <path d="M80 0h18l-5 768H65zM820 0h13l75 768h-22z" fill="#676a65" opacity=".22"/>
+  <path d="M240 80l100 18-75 15 98 16M700 90l-70 35 70 12M190 270l130 10-60 20M820 250l-110 40 90 8" stroke="#90918b" stroke-width="5" opacity=".18" fill="none"/>
+  <ellipse cx="520" cy="506" rx="243" ry="113" fill="#090b0b" opacity=".55" filter="url(#soft)"/>
+  <path d="M280 477c28-42 76-56 124-64 67-11 184-9 245 8 53 14 91 41 99 73 9 38-20 77-70 99-64 28-196 40-285 23-76-15-125-51-128-89-2-19 4-36 15-50z" fill="#171a19" stroke="#9b9b90" stroke-width="12"/>
+  <path d="M301 484c30-37 100-51 177-54 90-3 186 10 226 36 35 23 30 48-4 69-52 32-155 46-247 35-78-9-143-38-157-63-5-8-3-16 5-23z" fill="url(#hole)"/>
+  <path d="M321 458l-48-42-38 7 53 56M407 422l-14-42-27-12 12 62M652 435l52-35 35 16-51 43M736 489l66 11 22 30-79-10M353 553l-43 49 8 24 63-57M613 562l45 48 33 2-50-62" fill="none" stroke="#bab9ae" stroke-width="8" opacity=".8"/>
+  <circle cx="137" cy="183" r="4" fill="#aaa" opacity=".3"/><circle cx="879" cy="630" r="5" fill="#aaa" opacity=".22"/>
+</svg>

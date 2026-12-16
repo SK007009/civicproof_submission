@@ -1,0 +1,66 @@
+# CivicProof
+
+PS-6 Buildathon prototype for reporting civic issues, reviewing evidence, prioritizing hazards and recording repairs. Built as one Next.js app with Supabase and Gemini.
+
+## Run locally
+
+1. Install Node.js 24 and pnpm 11.25.0. Run `pnpm install`.
+2. Copy `.env.example` to `.env.local`. Fill in the Supabase project URL, anon key, service role key, Gemini API key and an available model ID. Keep `.env.local` private.
+3. In the **intended Supabase project**, run `supabase/migrations/0001_initial.sql` through `0003_demo_ward.sql` in order. For transactional linking and officer actions, also run `0004_link_report.sql` and `0005_officer_workflows.sql` in order. Review migrations before applying them to a shared project.
+4. Run `npm run dev` and open `http://localhost:3000`.
+
+The configured development project has migrations 0001–0003 applied. Migrations 0004–0005 were prepared but **not applied** at the owner's request. Without them, automatic linking retains a separate review ticket and officer writes use a server-side audit journal and conditional updates. This fallback is not a multirow transaction. Apply the remaining migrations before relying on transactional workflows.
+
+## Officer access
+
+An authorized administrator must create or select an existing Supabase Auth user. To grant that user access to the demo ward, run:
+
+```sh
+node --env-file=.env.local scripts/provision-officer.mjs --user-id <existing-auth-user-uuid> --confirm
+```
+
+This grants a persistent, ward scoped officer role. The script refuses to replace a different existing CivicProof role. Sign in at `/officer`. The current build has no provisioned test officer, so authenticated officer success and cross-ward tests remain unverified.
+
+## What works
+
+- `/report`: photo, device location or manual map pin, Unicode notes, optional browser dictation, consent and a real receipt.
+- `/map` and `/tickets/[id]`: public map and list, filters, rounded locations, counts, timeline and approved images. Refreshes every 10 seconds; the list remains usable if tiles fail.
+- `/officer`: Supabase sign-in, ward queue, risk ordering and SLA, evidence review, status changes, repair upload and explicit photo approval. Server routes verify the user and ward for each action.
+- Intake validates files and coordinates, strips metadata before Gemini, preserves private originals, checks SHA-256 and a 64-bit perceptual hash, and records review signals. Nearby candidates require visual and semantic evidence; proximity or image reuse alone cannot auto-link.
+
+The live synthetic pothole illustration was classified as an open manhole. Its conflict and reuse were retained for review. See [the evidence log](specs/progress.md) for actual results and limitations. S1 proof-of-fix scoring, S2 forecasting and S3 trust scoring are deferred; closure still requires approved before and after photos.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  C[Citizen browser] --> N[Next.js server]
+  O[Officer browser] --> N
+  N --> G[Gemini: sanitized images and text]
+  N --> D[Supabase Postgres: RLS and audit]
+  N --> S[Private Supabase Storage]
+  P[Public map and detail] --> N
+```
+
+Originals and metadata stay private. Public APIs return selected fields and rounded coordinates; public photos are separately prepared copies released only after officer approval. Officers must inspect images for identifying details before approval; the app does not automatically redact faces or plates. Missing EXIF and image similarity do not establish fraud. The anonymous-auth provider was disabled, so citizen writes use a validated server route without a reporter ID. Request UUIDs make retries idempotent. Rate limits are per server instance and need a trusted shared limiter for a public deployment.
+
+## Checks and smoke tests
+
+```sh
+npm run lint
+npm run typecheck
+npm run test
+npm run build
+npm run start
+node scripts/smoke-readonly.mjs
+```
+
+`node scripts/smoke-intake.mjs --live` sends a labelled synthetic illustration to Gemini and creates one Supabase demo ticket, then retries the same UUID. Run only against the intended test project. It uses real provider quota and writes real records. The readonly smoke script checks public projection and unauthenticated denial.
+
+## Deployment
+
+Use a Node.js Next.js host. Set the same environment variables as server secrets, apply the migrations to the chosen Supabase project, and provision an officer. Build with `npm run build`; start with `npm run start`. The Webpack build is configured for Windows environments where Turbopack cannot create junctions. Configure HTTPS for secure session cookies. Verify the provider quota, storage policy and the smoke checks after deployment. No public deployment or repository has been created in this workspace.
+
+## Demo and submission
+
+Use [the demo script and slide outline](specs/jury-demo.md). Select PS-6 in the organizer submission and keep the final deck within ten slides. Label synthetic records and report unrun tests honestly. The source specifications and decisions are in `specs/`.
