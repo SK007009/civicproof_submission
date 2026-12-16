@@ -1,5 +1,20 @@
 # Progress and decision log
 
+## UI and signup follow-up
+
+Updated the landing page, navigation, map dashboard and photo control styling.
+Added citizen and officer signup, server-side code validation and migration
+0006 for a unique officer slot. Officer workspace access now requires the
+officer role. Apply 0006 before officer registration can succeed.
+
+The local Tailwind compiler generates styles before development and production
+builds because package installation encountered a Windows symlink error.
+Type checking, lint, production build and 12 existing unit tests passed.
+Browser inspection confirmed the landing design, map, navigation and conditional
+officer code field. Account creation, email confirmation and concurrent officer
+registration remain untested against Supabase. The configured code is a demo
+credential and should be replaced before public deployment.
+
 ## Build metadata
 
 - Date: 2026-12-16. User authorized implementation. Assumed start 10:43 IST; four-hour cutoff 14:43 IST. Official start was not independently confirmed.

@@ -41,7 +41,7 @@ export async function requireOfficer(): Promise<OfficerContext> {
   if (error || !user) throw new HttpError(401, "Sign in to access the officer workspace.");
   const { data: profile, error: profileError } = await getSupabaseAdmin().from("civicproof_profiles")
     .select("role, ward_id").eq("user_id", user.id).maybeSingle();
-  if (profileError || !profile || (profile.role !== "officer" && profile.role !== "admin") || (profile.role === "officer" && !profile.ward_id)) {
+  if (profileError || !profile || profile.role !== "officer" || !profile.ward_id) {
     throw new HttpError(403, "This account has no CivicProof officer scope.");
   }
   return { userId: user.id, wardId: profile.ward_id, role: profile.role };

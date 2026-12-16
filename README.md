@@ -13,6 +13,16 @@ The configured development project has migrations 0001–0003 applied. Migration
 
 ## Officer access
 
+The Sign up page offers citizen and officer registration. Set
+`CIVICPROOF_OFFICER_CODE` in the server environment to enable officer registration.
+Apply `supabase/migrations/0006_single_officer.sql` after the earlier migrations.
+It creates a unique officer slot and a service-only registration function.
+If email confirmation is enabled, confirm the email and return to Sign up to
+activate officer access with the existing account. Officer workspace access
+requires the single officer role. The demo code should be changed before any
+public deployment. Existing officer profiles must be reconciled before applying
+the unique index if more than one exists.
+
 An authorized administrator must create or select an existing Supabase Auth user. To grant that user access to the demo ward, run:
 
 ```sh

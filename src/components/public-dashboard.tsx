@@ -27,24 +27,29 @@ export function PublicDashboard() {
     return () => { controller.abort(); window.clearInterval(timer); };
   }, []);
   const visible = tickets.filter((ticket) => (filter === "all" || (filter === "active" ? ticket.status !== "resolved" : ticket.status === "resolved")) && (category === "all" || ticket.category === category));
-  return <main className="min-h-screen bg-stone-50 px-4 py-8 text-stone-900 sm:px-6">
+  return <main className="dashboard-shell">
     <div className="mx-auto max-w-6xl space-y-6">
-      <header><p className="text-sm font-semibold uppercase tracking-wide text-emerald-800">Public view</p>
+      <header className="dashboard-heading"><div><p className="card-kicker">PUBLIC VIEW</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">Civic issue map</h1>
-        <p className="mt-2 text-stone-600">See reported issues and repair progress. Locations are rounded for public privacy.</p></header>
-      <div className="flex flex-wrap gap-4 rounded-xl border border-stone-200 bg-white p-4">
+        <p className="mt-2">See reported issues and repair progress. Locations are rounded for public privacy.</p></div>
+        <Link href="/report" className="glass-button primary">Report an issue ↗</Link></header>
+      <div className="dashboard-panel flex flex-wrap gap-4">
         <label className="text-sm font-semibold">Status<select value={filter} onChange={(event) => setFilter(event.target.value)} className="mt-1 block min-h-11 rounded-lg border border-stone-300 bg-white px-3">
           <option value="all">All</option><option value="active">Active</option><option value="resolved">Resolved</option></select></label>
         <label className="text-sm font-semibold">Category<select value={category} onChange={(event) => setCategory(event.target.value)} className="mt-1 block min-h-11 rounded-lg border border-stone-300 bg-white px-3">
           <option value="all">All categories</option>{Object.entries(categoryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-900">{error}</p>}
-      <PublicMap tickets={visible} />
-      <section aria-labelledby="ticket-list"><div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="dashboard-map"><PublicMap tickets={visible} />
+        <aside className="dashboard-panel map-summary"><span className="card-kicker">MAP OVERVIEW</span>
+          <h2>{visible.length} visible tickets</h2><p>{visible.filter((t) => t.possibleCritical).length} possible critical hazards</p>
+        </aside>
+      </div>
+      <section className="dashboard-panel" aria-labelledby="ticket-list"><div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="ticket-list" className="text-xl font-semibold">Ticket list ({visible.length})</h2>
         <p className="text-xs text-stone-600">{refreshed ? `Updated ${formatTime(refreshed)} IST` : "Loading tickets…"}</p></div>
         {refreshed && !visible.length && <p className="mt-3 text-stone-600">No tickets match these filters.</p>}
-        <ul className="mt-3 grid gap-3 md:grid-cols-2">{visible.map((ticket) => <li key={ticket.id} className="rounded-xl border border-stone-200 bg-white p-4">
+        <ul className="dashboard-grid">{visible.map((ticket) => <li key={ticket.id} className="dashboard-panel">
           <Link href={`/tickets/${ticket.id}`} className="text-lg font-semibold text-emerald-900 underline underline-offset-4">{categoryLabels[ticket.category] ?? "Civic issue"}</Link>
           <p className="mt-1 text-sm text-stone-700">{statusLabels[ticket.status] ?? ticket.status} · {ticket.reportCount} report{ticket.reportCount === 1 ? "" : "s"}</p>
           {ticket.possibleCritical && <p className="mt-2 text-sm font-semibold text-red-800">Possible critical hazard</p>}
