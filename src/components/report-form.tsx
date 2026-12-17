@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReportReceipt } from "@/lib/civicproof-types";
+import { IssueCamera } from "./issue-camera";
 
 const MapPicker = dynamic(() => import("./map-picker"), {
   ssr: false,
@@ -206,8 +207,10 @@ export function ReportForm() {
           <div><dt className="text-stone-600">Category</dt><dd className="font-semibold">{categoryLabels[receipt.category] ?? "Needs review"}</dd></div>
           <div><dt className="text-stone-600">Analysis</dt><dd className="font-semibold">{receipt.classifierStatus === "complete" ? "AI classification available" : "Officer review needed"}</dd></div>
           <div><dt className="text-stone-600">Priority</dt><dd className="font-semibold">{receipt.possibleCritical ? "Possible critical hazard" : receipt.severity}</dd></div>
+          {receipt.evidenceScore && <div><dt className="text-stone-600">Photo evidence score</dt><dd className="font-semibold">{receipt.evidenceScore.score}/100</dd></div>}
         </dl>
         {receipt.summary && <p className="mt-4 text-sm text-stone-700">{receipt.summary}</p>}
+        {receipt.evidenceScore && <p className="mt-2 text-sm text-stone-700">{receipt.evidenceScore.reasons.join(" · ")}. This score is a review aid.</p>}
         <p className="mt-3 text-sm text-stone-700">{receipt.reason}</p>
         {receipt.possibleCritical && <p className="mt-4 rounded-lg bg-red-100 p-3 text-sm font-medium text-red-950">Possible life hazard: keep away and contact local emergency services. CivicProof does not dispatch responders.</p>}
         <button onClick={resetForm} className="mt-6 min-h-11 rounded-lg bg-emerald-800 px-5 py-2 font-semibold text-white hover:bg-emerald-900 focus:outline-2 focus:outline-offset-2 focus:outline-emerald-800">
@@ -222,7 +225,13 @@ export function ReportForm() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">1. Add a photo</h2>
         <label htmlFor="report-photo" className="block text-sm font-medium text-stone-800">Issue photo (JPEG, PNG or WebP; up to 5 MB)</label>
-        <input key={fileInputKey} id="report-photo" name="image" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required disabled={loading} onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} className="block min-h-12 w-full rounded-lg border border-stone-300 bg-white p-2 text-sm file:mr-4 file:min-h-9 file:rounded-md file:border-0 file:bg-stone-100 file:px-3 file:font-semibold" />
+        <input key={fileInputKey} id="report-photo" name="image" type="file" accept="image/jpeg,image/png,image/webp" disabled={loading} onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} className="block min-h-12 w-full rounded-lg border border-stone-300 bg-white p-2 text-sm file:mr-4 file:min-h-9 file:rounded-md file:border-0 file:bg-stone-100 file:px-3 file:font-semibold" />
+        <IssueCamera disabled={loading} onCapture={(file, location) => {
+          setPhoto(file); setFileInputKey(key => key + 1);
+          setLatitude(Number(location.latitude.toFixed(6))); setLongitude(Number(location.longitude.toFixed(6)));
+          setAccuracy(Number(location.accuracy.toFixed(1))); setLocationSource("device");
+          setGpsMessage(`Camera location captured with reported accuracy of ${Math.round(location.accuracy)} m.`);
+        }} />
         {previewUrl && <Image src={previewUrl} alt="Selected issue preview" width={640} height={480} unoptimized className="max-h-64 w-auto rounded-xl border border-stone-200 object-contain" />}
       </section>
 

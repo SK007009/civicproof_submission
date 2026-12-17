@@ -6,7 +6,7 @@ PS-6 Buildathon prototype for reporting civic issues, reviewing evidence, priori
 
 1. Install Node.js 24 and pnpm 11.25.0. Run `pnpm install`.
 2. Copy `.env.example` to `.env.local`. Fill in the Supabase project URL, anon key, service role key, Gemini API key and an available model ID. Keep `.env.local` private.
-3. In the **intended Supabase project**, run `supabase/migrations/0001_initial.sql` through `0003_demo_ward.sql` in order. For transactional linking and officer actions, also run `0004_link_report.sql` and `0005_officer_workflows.sql` in order. Review migrations before applying them to a shared project.
+3. In the **intended Supabase project**, run all migrations in `supabase/migrations` in numerical order through `0007_authenticated_reports.sql`. Review migrations before applying them to a shared project. Migration 0007 is required for signed-in uploads.
 4. Run `npm run dev` and open `http://localhost:3000`.
 
 The configured development project has migrations 0001–0003 applied. Migrations 0004–0005 were prepared but **not applied** at the owner's request. Without them, automatic linking retains a separate review ticket and officer writes use a server-side audit journal and conditional updates. This fallback is not a multirow transaction. Apply the remaining migrations before relying on transactional workflows.
@@ -33,12 +33,14 @@ This grants a persistent, ward scoped officer role. The script refuses to replac
 
 ## What works
 
-- `/report`: photo, device location or manual map pin, Unicode notes, optional browser dictation, consent and a real receipt.
+- `/report`: signed-in uploads, browser camera with device coordinates, photo upload, manual map pin, Unicode notes, optional dictation and a receipt.
 - `/map` and `/tickets/[id]`: public map and list, filters, rounded locations, counts, timeline and approved images. Refreshes every 10 seconds; the list remains usable if tiles fail.
 - `/officer`: Supabase sign-in, ward queue, risk ordering and SLA, evidence review, status changes, repair upload and explicit photo approval. Server routes verify the user and ward for each action.
 - Intake validates files and coordinates, strips metadata before Gemini, preserves private originals, checks SHA-256 and a 64-bit perceptual hash, and records review signals. Nearby candidates require visual and semantic evidence; proximity or image reuse alone cannot auto-link.
 
-The live synthetic pothole illustration was classified as an open manhole. Its conflict and reuse were retained for review. See [the evidence log](specs/progress.md) for actual results and limitations. S1 proof-of-fix scoring, S2 forecasting and S3 trust scoring are deferred; closure still requires approved before and after photos.
+Photo evidence scores combine model-assessed issue alignment, device location and reuse/metadata signals. They are review aids, and cannot establish internet origin. Officer-only citizen trust uses reviewed outcomes with a minimum of five reviewed reports. Confirmed abuse does not remove critical priority. Camera capture attaches location to the report; it does not embed GPS in the JPEG or provide tamper-proof attestation. Camera and location require permission and HTTPS or localhost.
+
+The live synthetic pothole illustration was classified as an open manhole. Its conflict and reuse were retained for review. See [the evidence log](specs/progress.md) for actual results and limitations. S1 proof-of-fix scoring and S2 forecasting remain deferred; closure still requires approved before and after photos.
 
 ## Architecture
 
@@ -52,7 +54,7 @@ flowchart LR
   P[Public map and detail] --> N
 ```
 
-Originals and metadata stay private. Public APIs return selected fields and rounded coordinates; public photos are separately prepared copies released only after officer approval. Officers must inspect images for identifying details before approval; the app does not automatically redact faces or plates. Missing EXIF and image similarity do not establish fraud. The anonymous-auth provider was disabled, so citizen writes use a validated server route without a reporter ID. Request UUIDs make retries idempotent. Rate limits are per server instance and need a trusted shared limiter for a public deployment.
+Originals and metadata stay private. Public APIs return selected fields and rounded coordinates; public photos are separately prepared copies released only after officer approval. Officers must inspect images for identifying details before approval; the app does not automatically redact faces or plates. Missing EXIF and image similarity do not establish fraud. Citizen writes require a verified Supabase session and bind the reporter ID transactionally. Request UUIDs make retries idempotent for the same reporter. Rate limits are per server instance and need a trusted shared limiter for a public deployment.
 
 ## Checks and smoke tests
 

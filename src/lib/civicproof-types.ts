@@ -26,6 +26,7 @@ export const severitySchema = z.enum([
 ]);
 
 export const classificationSchema = z.object({
+  issueAlignment: z.enum(["matches", "conflicts", "uncertain"]).default("uncertain"),
   category: categorySchema,
   severity: severitySchema,
   confidenceBand: z.enum(["high", "medium", "low"]),
@@ -59,6 +60,7 @@ export const submitReportSchema = z.object({
 });
 
 export type ReportReceipt = {
+  evidenceScore?: { score: number; reasons: string[] };
   reportId: string;
   ticketId: string;
   category: (typeof categories)[number];

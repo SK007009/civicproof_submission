@@ -8,6 +8,8 @@ import { extractImageMetadata, hammingDistance64, integrityReasons, perceptualHa
 import { getSupabaseAdmin } from "@/lib/server/supabase-admin";
 import { submitReportSchema } from "@/lib/civicproof-types";
 import { BodyTooLargeError, limitedFormData } from "@/lib/server/request-body";
+import { requireSameOrigin, sessionClient } from "@/lib/server/officer";
+import { evidenceScore } from "@/lib/evidence-score";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,11 +67,11 @@ function semanticSimilarity(first: string, second: string) {
   return intersection / (left.size + right.size - intersection);
 }
 
-async function existingReceipt(requestId: string) {
+async function existingReceipt(requestId: string, userId: string) {
   const admin = getSupabaseAdmin();
   const { data: report, error: reportError } = await admin.from("civicproof_reports")
     .select("id, ticket_id, inferred_category, inferred_severity, classifier_status, normalized_summary, classification_reason")
-    .eq("request_id", requestId).maybeSingle();
+    .eq("request_id", requestId).eq("reporter_id", userId).maybeSingle();
   if (reportError) throw new Error("Could not check the report request.");
   if (!report) return null;
   const { data: ticket, error: ticketError } = await admin.from("civicproof_tickets")
@@ -84,6 +86,13 @@ async function existingReceipt(requestId: string) {
 }
 
 export async function POST(request: Request) {
+  let userId: string;
+  try {
+    requireSameOrigin(request);
+    const { data: { user }, error } = await (await sessionClient()).auth.getUser();
+    if (error || !user) return reject(401, "Sign in before uploading a report.");
+    userId = user.id;
+  } catch { return reject(403, "A valid signed-in, same-origin session is required."); }
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > maxImageBytes + 64_000) return reject(413, "Image upload exceeds the 5 MB limit.");
   if (!checkRateLimit(request)) return reject(429, "Too many reports from this connection. Try again in a minute.");
@@ -114,7 +123,7 @@ export async function POST(request: Request) {
   if (image.size > maxImageBytes) return reject(413, "Image upload exceeds the 5 MB limit.");
 
   try {
-    const previous = await existingReceipt(input.data.requestId);
+    const previous = await existingReceipt(input.data.requestId, userId);
     if (previous) return Response.json(previous, { status: 200 });
   } catch {
     return reject(503, "The report service is unavailable. Please retry the same submission.");
@@ -157,7 +166,7 @@ export async function POST(request: Request) {
   const aiStartedAt = Date.now();
   let classification = null;
   try {
-    classification = await classifyReport(sanitizedForAi, note, input.data.locale);
+    classification = await classifyReport(sanitizedForAi, note, input.data.locale, input.data.selectedCategory);
   } catch (error) {
     const status = typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
     console.warn("CivicProof classifier unavailable; report will be queued for review.", status ?? "no status");
@@ -176,7 +185,7 @@ export async function POST(request: Request) {
   const severity = possibleCritical ? "critical" : classification?.severity ?? "uncertain";
   const classifierStatus = !classification
     ? "failed"
-    : classification.category === "uncertain" || classification.severity === "uncertain" || classification.confidenceBand === "low" || Boolean(input.data.selectedCategory && input.data.selectedCategory !== classification.category)
+    : classification.category === "uncertain" || classification.severity === "uncertain" || classification.confidenceBand === "low" || classification.issueAlignment === "conflicts" || Boolean(input.data.selectedCategory && input.data.selectedCategory !== classification.category)
       ? "uncertain"
       : "complete";
   const reasonCodes = [
@@ -225,6 +234,12 @@ export async function POST(request: Request) {
       submittedAt,
     });
     if (integrityLookupFailed) flags.push({ code: "INTEGRITY_LOOKUP_UNAVAILABLE", strength: "review", details: { interpretation: "prior evidence comparisons could not be completed" } });
+    const photoScore = evidenceScore({
+      alignment: classification?.issueAlignment ?? "uncertain",
+      flags: flags.map(flag => flag.code),
+      deviceLocation: input.data.locationSource === "device",
+    });
+    reasonCodes.push(`EVIDENCE_SCORE:${photoScore.score}`, `ISSUE_ALIGNMENT:${classification?.issueAlignment ?? "uncertain"}`);
 
     const latitudeMargin = 50 / 111_195;
     const longitudeMargin = latitudeMargin / Math.max(0.00001, Math.cos(input.data.latitude * Math.PI / 180));
@@ -314,29 +329,19 @@ export async function POST(request: Request) {
     if (uploadError) return reject(503, "Photo storage is unavailable. Your report was not submitted; please retry.");
     uploadedKey = storageKey;
 
-    const { data: created, error: createError } = await admin.rpc("civicproof_create_report", {
-      p_request_id: input.data.requestId,
-      p_ward_id: ward.id,
-      p_category: category,
-      p_severity: severity,
-      p_possible_critical: possibleCritical,
-      p_latitude: input.data.latitude,
-      p_longitude: input.data.longitude,
-      p_location_source: input.data.locationSource,
-      p_accuracy_m: input.data.locationSource === "device" ? input.data.accuracyM : null,
-      p_original_note: note,
-      p_locale: input.data.locale,
-      p_selected_category: input.data.selectedCategory,
-      p_classifier_status: classifierStatus,
-      p_confidence_band: classification?.confidenceBand ?? null,
-      p_normalized_summary: classification?.summary ?? null,
-      p_classification_reason: reason,
-      p_reason_codes: reasonCodes,
-      p_visual_tags: classification?.sceneTags ?? [],
-      p_storage_key: storageKey,
-      p_mime_type: detectedMime,
-      p_byte_size: originalBytes.byteLength,
-      p_sha256: sha256,
+    const { data: created, error: createError } = await admin.rpc("civicproof_create_citizen_report", {
+      p_reporter: userId,
+      p_payload: {
+        request_id: input.data.requestId, ward_id: ward.id, category, severity,
+        possible_critical: possibleCritical, latitude: input.data.latitude, longitude: input.data.longitude,
+        location_source: input.data.locationSource,
+        accuracy_m: input.data.locationSource === "device" ? input.data.accuracyM : null,
+        original_note: note, locale: input.data.locale, selected_category: input.data.selectedCategory,
+        classifier_status: classifierStatus, confidence_band: classification?.confidenceBand ?? null,
+        normalized_summary: classification?.summary ?? null, classification_reason: reason,
+        reason_codes: reasonCodes, visual_tags: classification?.sceneTags ?? [],
+        storage_key: storageKey, mime_type: detectedMime, byte_size: originalBytes.byteLength, sha256,
+      },
     });
 
     if (createError || !created?.[0]) {
@@ -349,7 +354,7 @@ export async function POST(request: Request) {
     if (receipt.already_reported) await admin.storage.from(storageBucket).remove([storageKey]);
     uploadedKey = null;
     if (receipt.already_reported) {
-      const previous = await existingReceipt(input.data.requestId);
+      const previous = await existingReceipt(input.data.requestId, userId);
       if (previous) return Response.json(previous, { status: 200 });
     }
     let effectiveTicketId = receipt.ticket_id;
@@ -377,6 +382,7 @@ export async function POST(request: Request) {
         new_state: {
           reportId: receipt.report_id,
           flags,
+          photoScore,
           candidates: candidateDecisions.map((decision) => ({
             ticketId: decision.candidate.id,
             distanceM: decision.distanceM,
@@ -416,6 +422,7 @@ export async function POST(request: Request) {
       classifierStatus,
       summary: classification?.summary ?? null,
       reason,
+      evidenceScore: photoScore,
       alreadyReported: receipt.already_reported,
       integrityStatus: flags.some((flag) => flag.strength !== "informational") ? "review" : "no_review_flags",
       matchDecision: linked ? "linked" : candidateDecisions.some((decision) => decision.decision !== "new_ticket") ? "review" : "new",

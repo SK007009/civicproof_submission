@@ -56,6 +56,10 @@ Officer uploads new repair image from camera when possible; request current loca
 
 ## A6 — Optional historical analytics / trust (S2/S3)
 
+Current photo evidence scoring starts at 50, adds 25 for visible claim alignment and 10 for device location, and subtracts 25 for conflict, 25 for exact reuse or 15 for near reuse, 20 for GPS mismatch and 10 for unusual timestamps. Scores are bounded to 0–100. Missing EXIF has no penalty. Model and browser signals can be wrong or spoofed.
+
+Citizen trust requires five reviewed reports and uses (2 + dismissed) / (4 + dismissed + confirmed), expressed as a percentage. Only the latest decision per flag counts; a report with any confirmed flag is excluded from the ordinary support bonus. Critical priority remains independent. Scores are withheld when history is insufficient or the history query is incomplete.
+
 S2: group incidents by fixed spatial cells (approx 100 m) and category, time window weekly/monthly. Show ground-truthed historical counts and recurrence rates. Label seeded history, never imply forecasting without validation on held-out time periods. If time permits, compare rolling historical occurrence with held-out periods and report error; else mark prediction partial.
 
 S3: display confirmed reviewed abuse count / reviewed report count with minimum sample size (e.g., 5 reviewed). Low evidence means unknown, not untrustworthy. Exclude confirmed-abuse reports from ordinary popularity boost; no demographic or sensitive attributes, no missing-EXIF penalty, no automatic denial of reports. Officer can reverse a review; recalculate and log. Do not publish citizen trust scores.

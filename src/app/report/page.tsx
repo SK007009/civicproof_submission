@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ReportForm } from "@/components/report-form";
+import { ReportSession } from "@/components/report-session";
 
 export default function ReportPage() {
   return (
@@ -12,7 +12,7 @@ export default function ReportPage() {
           <p className="mt-3 leading-7 text-stone-600">Add a clear photo, choose its location, and tell us what you noticed. The system may suggest a category; ward staff make the final decision.</p>
         </header>
         <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:p-8">
-          <ReportForm />
+          <ReportSession />
         </div>
       </div>
     </main>

@@ -42,6 +42,8 @@ In the official scenario, 25 citizens report one flooded underpass from differen
 
 ## Key UX decisions
 
+Citizen uploads require a signed-in Supabase account. The browser camera can attach a fresh device location at capture. Photo evidence scores and reviewed citizen trust are private review aids. Neither establishes fraud or suppresses critical hazards.
+
 Citizen flow: upload → location + note → submit → analysis receipt (ticket reference, category and reason, confirmation/check status). A provisional/manual review is still a report, never a silent rejection. Text note should accept any script; dictation accuracy depends on platform and supported locale, so do not claim all languages are recognized.
 
 Officer queue: critical first, then score, with date/urgency and filter controls. Show risk flags and duplicate reasons separately. Ticket detail includes consolidated count, evidence list, SLA target, history, review actions, repair photos.

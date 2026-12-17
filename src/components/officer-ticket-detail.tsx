@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { apiJson, postJson } from "@/lib/client-api";
 import { categoryLabels, formatTime, slaText, statusLabels } from "@/lib/display";
 
-type Report = { id: string; original_note: string; location_source: string; accuracy_m: number | null; classifier_status: string; normalized_summary: string | null; classification_reason: string | null; reason_codes: string[]; created_at: string };
+type Report = { id: string; original_note: string; location_source: string; accuracy_m: number | null; classifier_status: string; normalized_summary: string | null; classification_reason: string | null; reason_codes: string[]; created_at: string; citizenTrust?: number | null };
 type Media = { id: string; report_id: string | null; public_approved: boolean };
 type Event = { id: string; event_type: string; reason: string | null; created_at: string; new_state: unknown };
 type Detail = {
@@ -110,6 +110,7 @@ export function OfficerTicketDetail({ id }: { id: string }) {
           <p className="text-sm text-stone-700">{report.normalized_summary ?? "No AI summary"} · analysis {report.classifier_status}</p>
           {report.classification_reason && <p className="text-sm text-stone-600">{report.classification_reason}</p>}
           <p className="break-words text-xs text-stone-600">Signals: {report.reason_codes.join(", ") || "none"}</p>
+          <p className="text-sm font-semibold">Photo evidence: {report.reason_codes.find(code => code.startsWith("EVIDENCE_SCORE:"))?.split(":")[1] ? `${report.reason_codes.find(code => code.startsWith("EVIDENCE_SCORE:"))?.split(":")[1]}/100` : "Not scored"} · Citizen trust: {report.citizenTrust == null ? "Insufficient review history or unavailable" : `${report.citizenTrust}/100`}</p>
           {report.reason_codes.filter((code) => code.startsWith("MATCH_REVIEW:")).map((code) => <div key={code} className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-2 text-sm">
             <Link href={`/officer/tickets/${code.split(":")[1]}`} className="font-semibold underline">Inspect candidate</Link>
             <button disabled={busy || reason.trim().length < 3} onClick={() => review(report.id, { action: "reassign", targetId: code.split(":")[1], version: detail.ticket.version })} className="rounded border border-amber-800 px-2 py-1 disabled:opacity-50">Link to candidate</button>

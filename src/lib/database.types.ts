@@ -43,6 +43,7 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      civicproof_create_citizen_report: { Args: { p_reporter: string; p_payload: Record<string, unknown> }; Returns: Array<{ report_id: string; ticket_id: string; already_reported: boolean }> };
       civicproof_claim_officer: { Args: { p_user: string; p_ward: string }; Returns: undefined };
       civicproof_create_report: {
         Args: {

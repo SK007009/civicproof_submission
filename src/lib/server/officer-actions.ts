@@ -6,6 +6,7 @@ import { canTransition, priorityScore, slaHours, sortByPriority, type Severity }
 import { appendEvent, HttpError, officerReport, officerTicket, type OfficerContext } from "./officer";
 import { getSupabaseAdmin } from "./supabase-admin";
 import { extractImageMetadata, perceptualHash } from "./integrity";
+import { citizenTrust, reviewedOutcome } from "../evidence-score";
 
 const bucket = "civicproof-evidence-private";
 const missingRpc = (error: { code?: string } | null) => error?.code === "PGRST202" || error?.code === "42883";
@@ -47,8 +48,9 @@ export async function officerQueue(officer: OfficerContext) {
     const duration = Math.max(1, Date.parse(ticket.sla_due_at) - Date.parse(ticket.created_at));
     const slaFractionElapsed = Math.max(0, (now - Date.parse(ticket.created_at)) / duration);
     const severity = (["critical", "high", "medium", "low", "uncertain"].includes(ticket.severity) ? ticket.severity : "uncertain") as Severity;
-    const priority = { id: ticket.id, possibleCritical: ticket.possible_critical, severity, reportCount: linked.length, ageHours, slaFractionElapsed, createdAt: ticket.created_at };
-    return { ...ticket, ...priority, score: priorityScore(priority),
+    const eligibleCount = linked.filter(report => reviewedOutcome(report.reason_codes) !== "confirmed").length;
+    const priority = { id: ticket.id, possibleCritical: ticket.possible_critical, severity, reportCount: eligibleCount, ageHours, slaFractionElapsed, createdAt: ticket.created_at };
+    return { ...ticket, ...priority, totalReportCount: linked.length, score: priorityScore(priority),
       needsReview: linked.some((report) =>
         (report.classifier_status !== "complete" && Date.parse(report.created_at) > (reviewedAt.get(ticket.id) ?? 0)) ||
         report.reason_codes.some((code) => {
@@ -58,18 +60,29 @@ export async function officerQueue(officer: OfficerContext) {
         })) };
   });
   const active = sortByPriority(enriched.filter((ticket) => ticket.status !== "resolved"));
-  return [...active, ...enriched.filter((ticket) => ticket.status === "resolved")];
+  return [...active, ...enriched.filter((ticket) => ticket.status === "resolved")]
+    .map(({ totalReportCount, ...ticket }) => ({ ...ticket, reportCount: totalReportCount }));
 }
 
 export async function officerDetail(id: string, officer: OfficerContext) {
   const ticket = await officerTicket(id, officer);
   const admin = getSupabaseAdmin();
   const [reportsResult, eventsResult] = await Promise.all([
-    admin.from("civicproof_reports").select("id, original_note, locale, location_source, accuracy_m, submitted_latitude, submitted_longitude, selected_category, inferred_category, inferred_severity, classifier_status, normalized_summary, classification_reason, reason_codes, visual_tags, created_at").eq("ticket_id", id).order("created_at", { ascending: false }).limit(500),
+    admin.from("civicproof_reports").select("id, reporter_id, original_note, locale, location_source, accuracy_m, submitted_latitude, submitted_longitude, selected_category, inferred_category, inferred_severity, classifier_status, normalized_summary, classification_reason, reason_codes, visual_tags, created_at").eq("ticket_id", id).order("created_at", { ascending: false }).limit(500),
     admin.from("civicproof_ticket_events").select("id, event_type, reason, new_state, previous_state, created_at").eq("ticket_id", id).order("created_at", { ascending: false }).limit(300),
   ]);
   if (reportsResult.error || eventsResult.error) throw new HttpError(503, "Ticket evidence could not be loaded.");
   const reports = reportsResult.data ?? [];
+  const reporterIds = [...new Set(reports.map(report => report.reporter_id).filter((id): id is string => Boolean(id)))];
+  const { data: history, error: historyError } = reporterIds.length
+    ? await admin.from("civicproof_reports").select("reporter_id, reason_codes").in("reporter_id", reporterIds).limit(1000)
+    : { data: [], error: null };
+  const safeReports = reports.map(({ reporter_id, ...report }) => {
+    const outcomes = (history ?? []).filter(item => item.reporter_id === reporter_id).map(item => reviewedOutcome(item.reason_codes));
+    const confirmed = outcomes.filter(outcome => outcome === "confirmed").length;
+    const dismissed = outcomes.filter(outcome => outcome === "dismissed").length;
+    return { ...report, citizenTrust: reporter_id && !historyError && (history?.length ?? 0) < 1000 ? citizenTrust(confirmed, dismissed) : null };
+  });
   const events = eventsResult.data ?? [];
   const repairIds = events.filter((event) => event.event_type === "repair_uploaded").map(eventMediaId).filter((id): id is string => Boolean(id));
   const [beforeResult, afterResult] = await Promise.all([
@@ -80,7 +93,7 @@ export async function officerDetail(id: string, officer: OfficerContext) {
   return { ticket: { id: ticket.id, category: ticket.category, severity: ticket.severity, possibleCritical: ticket.possible_critical,
     status: ticket.status, version: ticket.version, slaDueAt: ticket.sla_due_at, createdAt: ticket.created_at,
     latitude: ticket.latitude, longitude: ticket.longitude, resolvedAt: ticket.resolved_at },
-    reports, events, before: beforeResult.data ?? [], after: afterResult.data ?? [] };
+    reports: safeReports, events, before: beforeResult.data ?? [], after: afterResult.data ?? [] };
 }
 
 export async function mediaForTicket(ticketId: string, mediaId: string, officer: OfficerContext) {

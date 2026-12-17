@@ -9,6 +9,7 @@ export function SiteNav() {
         <Link href="/map">Public map</Link>
         <Link href="/officer">Officer workspace</Link>
         <Link href="/signup" className="nav-signup">Sign up</Link>
+        <Link href="/signin">Sign in</Link>
       </div>
     </nav>
   </header>;

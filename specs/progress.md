@@ -1,5 +1,11 @@
 # Progress and decision log
 
+## Signed-in reporting, camera and trust follow-up
+
+Added session sign-in, server-side upload authorization, browser camera capture with device coordinates, photo evidence scores and officer-only reviewed citizen trust. Migration 0007 binds the authenticated reporter transactionally and must be applied before uploads work. Camera GPS is stored with the report and is not tamper-proof. External internet-image search is unavailable. Live migration, device permissions and provider integration remain NOT RUN pending deployment and device testing.
+
+Local typecheck, lint, 15 unit tests and production build passed. Production smoke checks returned 200 for report/sign-in/session pages and 401 for anonymous upload. Authenticated upload, hosted migration, camera/GPS and reviewed-trust end-to-end tests remain NOT RUN. S3 is PARTIAL pending those checks. Elapsed time was not tracked separately.
+
 ## Report form follow-up
 
 Removed the large safety panel and separate consent checkbox. The submission
