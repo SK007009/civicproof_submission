@@ -1,5 +1,17 @@
 # Progress and decision log
 
+## Report form follow-up
+
+Removed the large safety panel and separate consent checkbox. The submission
+button follows a short disclosure about Gemini analysis and private storage.
+Dictation now reports browser error causes beside the note and catches start
+failures. Microphone and browser speech service behavior require device testing.
+
+M4 checks prior image hashes and EXIF location and time. Missing metadata is
+informational. A new downloaded image outside the stored corpus cannot be
+identified reliably. S2 hotspot prediction and S3 citizen trust scoring remain
+deferred. Existing acceptance statuses remain unchanged pending verification.
+
 ## UI and signup follow-up
 
 Updated the landing page, navigation, map dashboard and photo control styling.

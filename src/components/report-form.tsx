@@ -50,7 +50,7 @@ export function ReportForm() {
   const [note, setNote] = useState("");
   const [locale, setLocale] = useState("en-IN");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const [consented, setConsented] = useState(false);
+  const [speechMessage, setSpeechMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [gpsMessage, setGpsMessage] = useState("");
   const [error, setError] = useState("");
@@ -108,7 +108,7 @@ export function ReportForm() {
       setError("Speech recognition is unavailable here. Type your note instead.");
       return;
     }
-    setError("");
+    setSpeechMessage("");
     const speech = new Constructor();
     const initialNote = note.trim();
     speech.lang = locale;
@@ -117,14 +117,26 @@ export function ReportForm() {
       const words = Array.from(event.results).map((result) => result[0]?.transcript ?? "").join("").trim();
       if (words) setNote(`${initialNote} ${words}`.trim().slice(0, 500));
     };
-    speech.onerror = () => {
+    speech.onerror = (event) => {
       setListening(false);
-      setError("Microphone or speech recognition was unavailable. You can type the note instead.");
+      const messages: Record<string, string> = {
+        "not-allowed": "Microphone access was denied. Allow it in your browser settings and try again.",
+        "service-not-allowed": "Your browser blocked speech recognition. Try Chrome or Edge.",
+        "audio-capture": "No microphone was detected. Check your microphone and try again.",
+        network: "Speech recognition could not connect. Check your connection and try again.",
+        "no-speech": "No speech was detected. Try dictating again.",
+        aborted: "Dictation stopped.",
+      };
+      setSpeechMessage(messages[event.error] ?? "Dictation could not start. You can type your note instead.");
     };
     speech.onend = () => setListening(false);
     recognition.current = speech;
     setListening(true);
-    speech.start();
+    try { speech.start(); }
+    catch {
+      setListening(false);
+      setSpeechMessage("Dictation could not start. Try again or type your note.");
+    }
   };
 
   const resetForm = () => {
@@ -138,7 +150,7 @@ export function ReportForm() {
     setLocationSource("manual");
     setNote("");
     setSelectedCategory("");
-    setConsented(false);
+    setSpeechMessage("");
     requestId.current = null;
   };
 
@@ -148,7 +160,6 @@ export function ReportForm() {
     setReceipt(null);
     if (!photo) return setError("Choose a photo before submitting.");
     if (latitude === null || longitude === null) return setError("Choose a device location or place a manual map pin.");
-    if (!consented) return setError("Consent is required before the image and note can be analyzed.");
     if (note.length > 500) return setError("Keep the note to 500 characters or fewer.");
     if (photo.size > 5 * 1024 * 1024) return setError("Choose an image smaller than 5 MB.");
     if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type)) return setError("Choose a JPEG, PNG or WebP image.");
@@ -250,6 +261,8 @@ export function ReportForm() {
           {speechAvailable && <button type="button" onClick={() => listening ? recognition.current?.stop() : startDictation()} disabled={loading} className="mt-6 min-h-11 rounded-lg border border-stone-300 px-4 font-semibold hover:bg-stone-50">{listening ? "Stop dictation" : "Dictate note"}</button>}
         </div>
         {!speechAvailable && <p className="text-sm text-stone-600">Speech recognition is not available in this browser. You can type your note.</p>}
+        {speechMessage && <p role="status" className="text-sm text-stone-600">{speechMessage}</p>}
+        {listening && <p role="status" className="text-sm text-emerald-800">Listening… speak now.</p>}
         <label htmlFor="note" className="block text-sm font-medium">Issue note (up to 500 characters; any language)</label>
         <textarea id="note" rows={4} maxLength={500} value={note} disabled={loading} onChange={(event) => setNote(event.target.value)} className="w-full rounded-lg border border-stone-300 p-3" placeholder="Describe what you observed. Do not include names or contact details." />
         <p className="text-right text-xs text-stone-500">{note.length}/500</p>
@@ -260,15 +273,7 @@ export function ReportForm() {
         </select>
       </section>
 
-      <section className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
-        <p className="font-semibold">Safety and photo handling</p>
-        <p>CivicProof is a demo, not an emergency dispatch service. Do not approach a dangerous site to take a photo.</p>
-        <p>The photo and note are sent to Google Gemini for analysis and may be compared with nearby reports. Free-tier inputs may be used to improve Google products. The original is stored in a private Supabase bucket. Avoid faces, vehicle plates and other identifying details.</p>
-        <label className="flex items-start gap-3 font-medium">
-          <input type="checkbox" checked={consented} disabled={loading} onChange={(event) => setConsented(event.target.checked)} className="mt-1 size-4 accent-emerald-800" />
-          <span>I consent to sending this photo and note to Google Gemini for issue analysis and storing the original privately.</span>
-        </label>
-      </section>
+      <p className="text-sm text-stone-600">Submitting sends your photo and note to Google Gemini for analysis and stores the original privately. Avoid identifying details and unsafe locations.</p>
 
       {error && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">{error}</p>}
       <button type="submit" disabled={loading} className="min-h-12 w-full rounded-xl bg-emerald-800 px-5 py-3 font-semibold text-white hover:bg-emerald-900 disabled:cursor-wait disabled:opacity-70 focus:outline-2 focus:outline-offset-2 focus:outline-emerald-800">
